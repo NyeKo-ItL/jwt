@@ -110,6 +110,11 @@
         "status": "Rejected",
         "type": "Technical",
         "section": "Sec 2, Appendix C"
+      },
+      "9334": {
+        "status": "Rejected",
+        "type": "Technical",
+        "section": "Appendix C.  Notes on Implementing base64url Encoding without Padding"
       }
     },
     "RFC7516": {

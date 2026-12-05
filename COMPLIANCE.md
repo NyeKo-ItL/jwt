@@ -27,6 +27,10 @@ weekly standards-watch workflow reports later changes.
 
 ## RFC 7515 — JSON Web Signature (JWS)
 
+Rejected erratum 9334 (Appendix C) only proposed modernising the informative
+C# base64url sample; it changes no requirement, so this implementation is not
+affected.
+
 | §                        | Requirement                                                                              | Status                                                                                                                                | Implementation · Tests                                                                                                          |
 | ------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | 2                        | Base64url without padding; no line breaks or other characters                            | ✅ Canonical decoding: padding, CR/LF, non-alphabet and non-zero trailing bits rejected                                               | `internal/b64` · `TestDecodeIsCanonical`, `TestDecodeRejectsLineBreaks`, `TestParseRejectsNonCanonicalBase64`                   |
@@ -276,7 +280,7 @@ not affect this implementation.
 
 ## Standards tracked for changes
 
-| Document                             | Status (2026-11-09)                      | Relevance                                              |
+| Document                             | Status (2026-11-30)                      | Relevance                                              |
 | ------------------------------------ | ---------------------------------------- | ------------------------------------------------------ |
 | RFC 9864                             | Published; updates RFC 7518 and RFC 8037 | Implemented (above)                                    |
 | draft-ietf-oauth-rfc8725bis          | In the RFC Editor queue                  | Will update RFC 8725; re-check §3 once published       |
