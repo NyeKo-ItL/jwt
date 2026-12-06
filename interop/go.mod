@@ -8,7 +8,7 @@ go 1.27.4
 require (
 	github.com/NyeKo-ItL/jwt v0.0.0
 	github.com/go-jose/go-jose/v4 v4.1.9
-	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/golang-jwt/jwt/v5 v5.4.0
 )
 
 replace github.com/NyeKo-ItL/jwt => ../
