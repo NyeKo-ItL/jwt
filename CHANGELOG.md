@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-13
+
 ### Security
 
 - Require Go 1.27.5 to address GO-2026-7052, GO-2026-7051, GO-2026-7049,
