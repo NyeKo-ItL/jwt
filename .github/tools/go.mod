@@ -1,6 +1,6 @@
 module github.com/NyeKo-ItL/jwt/tools
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	golang.org/x/exp/cmd/apidiff

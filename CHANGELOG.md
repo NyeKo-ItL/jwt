@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Require Go 1.27.5 to address GO-2026-7052, GO-2026-7051, GO-2026-7049,
+  and GO-2026-7038 in the standard library.
+
 ## [1.2.0] - 2026-11-20
 
 ### Security
