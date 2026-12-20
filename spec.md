@@ -462,10 +462,12 @@ type SignOption interface{ applySign(*signConfig) }
 type SignOptions struct {
 	Type        string // "" keeps DefaultType; use WithType("") to omit "typ"
 	ContentType string
+	JWKSetURL   string // informational "jku"; never fetched by Parse
 }
 
 func WithType(typ string) SignOption        // override/omit "typ"; default DefaultType, AccessTokenType for RFC 9068
 func WithContentType(cty string) SignOption // "cty" (RFC 7515 §4.1.10)
+func WithJWKSetURL(uri string) SignOption // informational "jku" (RFC 7515 §4.1.2)
 
 // Sign JSON-encodes a claims value (any type marshaling to an object) and
 // produces a compact JWS (RFC 7515 §7.1).

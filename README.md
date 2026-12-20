@@ -304,20 +304,58 @@ hostnames, goes to `OnError`.
 
 ### Publishing a JWKS
 
-```go
-key := jwt.FromECDSAPublicKey(&priv.PublicKey, "2026-09")
-key.Use, key.Alg = "sig", string(jwt.ES256) // one key, one algorithm (RFC 8725 §3.1)
+The [HTTPS JWKS example](examples/jwks) serves a public signing key from
+`/.well-known/jwks.json` with `application/jwk-set+json`. Supply public keys
+from your persistent signing key store in production. For example:
 
+```go
+key := jwt.FromEd25519PublicKey(pub)
+kid, err := jwt.Thumbprint(key) // stable for this public key
+if err != nil { return err }
+key.Kid, key.Use, key.Alg = kid, "sig", string(jwt.Ed25519)
 set := jwt.NewKeySet(key)
-http.HandleFunc("/.well-known/jwks.json", func(w http.ResponseWriter, _ *http.Request) {
-    w.Header().Set("Content-Type", "application/jwk-set+json")
-    _ = json.NewEncoder(w).Encode(set)
-})
 ```
 
-Symmetric (`oct`) keys refuse to marshal (`jwt.ErrOctNotServable`), so a
-secret cannot end up in a public key set. A key's `use`, `key_ops` and `alg`
-are honored when verifying.
+The example handler marshals the set before writing a response. Symmetric
+(`oct`) keys refuse to marshal (`jwt.ErrOctNotServable`); public key
+constructors do not include private material. Publish the next public key
+before signing with its new `kid`. Keep the old public key in the set until
+all tokens signed with it have expired, including allowed clock skew. Use
+`set.Add` and `set.Remove` to update the set safely during rotation.
+
+For OpenID Connect discovery, serve
+`/.well-known/openid-configuration` with the exact configured `issuer` and a
+`jwks_uri` pointing to the HTTPS route above. Configure an explicit URL
+policy for discovery and fetching, including redirects:
+
+```go
+policy := func(u *url.URL) error {
+    if u.Scheme != "https" || u.Host != "auth.example.com" ||
+        u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+        return fmt.Errorf("unapproved issuer URL")
+    }
+    return nil
+}
+uri, err := jwt.DiscoverJWKSURI(ctx, "https://auth.example.com", nil, policy)
+if err != nil { return err }
+keys := jwt.NewKeyFetcher(uri, jwt.WithURLPolicy(policy)) // reuse across requests
+var claims jwt.RegisteredClaims
+err = jwt.Parse(ctx, token, &claims, keys,
+    jwt.WithAllowedAlgorithms(jwt.Ed25519),
+    jwt.WithIssuer("https://auth.example.com"),
+    jwt.WithAudience("my-api"),
+    jwt.WithRequiredClaims("exp", "sub"),
+)
+```
+
+`KeyFetcher` caches keys and refreshes them subject to its cache and minimum
+refresh limits. Configure approved hosts for providers that publish keys on a
+separate host. Never construct the fetcher from an unverified token's URL.
+
+If a consumer needs an informational JOSE `jku`, pass
+`jwt.WithJWKSetURL("https://auth.example.com/.well-known/jwks.json")` to
+`Sign`. Parsing never follows `jku`; discovery uses the issuer's
+`jwks_uri`. An application claim containing a URL is likewise only a hint.
 
 ### Keys, opaque tokens and revocation
 
