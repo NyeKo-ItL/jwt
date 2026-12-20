@@ -237,6 +237,21 @@ alias shown in `interop/jws_test.go`.
 | 4           | Obtain keys from AS metadata `jwks_uri` (RFC 8414)                         | 🟡 Pass the URI to `NewKeyFetcher`; `DiscoverJWKSURI` implements OIDC Discovery, not RFC 8414                                                                                         | —                                                                                      |
 | 4           | Scope-based authorization                                                  | 🟡 Application logic; `WriteInsufficientScope` for the response                                                                                                                       | `TestWriteInsufficientScope`                                                           |
 
+## SD-JWT VC claims (standards watch, 2026-12-20)
+
+The [IANA JWT registry](https://www.iana.org/assignments/jwt/jwt.xhtml#claims)
+lists `vct`, `aka_vcts` and `vct#integrity` for
+[draft-ietf-oauth-sd-jwt-vc-28](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-sd-jwt-vc-28).
+Section 2.2.2.1 defines `vct` as the credential type identifier; section
+2.2.2.2 defines `aka_vcts` as additional type identifiers, excluding `vct`.
+Section 6 defines `vct#integrity` for the type metadata document.
+
+This library does not implement the SD-JWT VC profile, selective disclosure or
+type metadata retrieval and integrity checks. These registrations therefore
+require no change to the generic JWT, OIDC or access token claim models.
+Applications may represent these claims in their own claim structs; profile
+validation and any metadata retrieval policy remain their responsibility.
+
 ## RFC 9999 — RATS Conceptual Message Wrapper (CMW)
 
 Only the JSON forms carried in a JWT are in scope; the CBOR, CWT, X.509 and

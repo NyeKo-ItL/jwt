@@ -1562,6 +1562,12 @@
           "http://openid.net/specs/openid-connect-core-1_0.html"
         ]
       },
+      "aka_vcts": {
+        "description": "Additional types of the verifiable digital credential",
+        "references": [
+          "RFC-ietf-oauth-sd-jwt-vc-28#2.2.2.2"
+        ]
+      },
       "also_known_as": {
         "description": "Stage name, religious name or any other type of alias/pseudonym with which a person is known in a specific context besides its legal name.",
         "references": [
@@ -2459,6 +2465,18 @@
         "description": "Verifiable Credential as specified in the W3C Recommendation",
         "references": [
           "https://www.w3.org/TR/2019/REC-vc-data-model-20191119"
+        ]
+      },
+      "vct": {
+        "description": "Verifiable digital Credential Type identifier",
+        "references": [
+          "RFC-ietf-oauth-sd-jwt-vc-28#2.2.2.1"
+        ]
+      },
+      "vct#integrity": {
+        "description": "SD-JWT VC vct claim \"integrity metadata\" value",
+        "references": [
+          "RFC-ietf-oauth-sd-jwt-vc-28#6"
         ]
       },
       "verified_claims": {
