@@ -306,7 +306,9 @@ hostnames, goes to `OnError`.
 
 The [HTTPS JWKS example](examples/jwks) serves a public signing key from
 `/.well-known/jwks.json` with `application/jwk-set+json`. Supply public keys
-from your persistent signing key store in production. For example:
+from your persistent signing key store in production. Run
+`go run ./examples/jwks` to print a sample, or pass `-cert` and `-key`
+to serve it over HTTPS. For example:
 
 ```go
 key := jwt.FromEd25519PublicKey(pub)
