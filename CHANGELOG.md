@@ -2,8 +2,8 @@
 
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); the project follows
-[Semantic Versioning](https://semver.org/) from `v0.1.0` onward. While on
-`v0.x` the public API may still change between minor versions.
+[Semantic Versioning](https://semver.org/). The stable v1 API is backward
+compatible across minor and patch releases.
 
 ## [Unreleased]
 
