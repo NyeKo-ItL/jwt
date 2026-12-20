@@ -37,8 +37,8 @@ var (
 )
 
 // SignOption customizes the JOSE header Sign emits; it never affects "alg".
-// Both the functional options (WithType, WithContentType) and a SignOptions
-// struct satisfy it and combine in one call, applied left to right:
+// Both the functional options and a SignOptions struct satisfy it and combine
+// in one call, applied left to right.
 //
 //	base := jwt.SignOptions{Type: jwt.AccessTokenType}
 //	tok, _ := jwt.Sign(claims, signer, base, jwt.WithContentType("example"))
@@ -49,6 +49,7 @@ type SignOption interface {
 type signConfig struct {
 	typ         string
 	contentType string
+	jwkSetURL   string
 }
 
 type signOptionFunc func(*signConfig)
@@ -57,13 +58,18 @@ func (f signOptionFunc) applySign(c *signConfig) { f(c) }
 
 // SignOptions is the reusable, declarative form of the header settings. A
 // zero Type keeps DefaultType (use WithType("") to omit "typ" entirely); a
-// zero ContentType leaves "cty" unset.
+// zero ContentType or JWKSetURL leaves the corresponding header unset.
 type SignOptions struct {
 	Type        string // "typ" header (RFC 7515 §4.1.9); zero keeps DefaultType
 	ContentType string // "cty" header (RFC 7515 §4.1.10); zero omits it
+	JWKSetURL   string // "jku" header (RFC 7515 §4.1.2); zero omits it
 }
 
 func (o SignOptions) applySign(c *signConfig) {
+	if o.JWKSetURL != "" {
+		c.jwkSetURL = o.JWKSetURL
+	}
+
 	if o.Type != "" {
 		c.typ = o.Type
 	}
@@ -86,10 +92,16 @@ func WithContentType(cty string) SignOption {
 	return signOptionFunc(func(c *signConfig) { c.contentType = cty })
 }
 
+// WithJWKSetURL sets the informational "jku" header. Configure a trusted HTTPS
+// URL when signing. Parse never fetches this URL or uses it to select keys.
+func WithJWKSetURL(uri string) SignOption {
+	return signOptionFunc(func(c *signConfig) { c.jwkSetURL = uri })
+}
+
 // Sign JSON-encodes claims — which must marshal to a JSON object — and
 // produces a compact JWS (RFC 7515 §7.1). The generated header carries "alg",
-// "typ" (DefaultType unless WithType is given), an optional "cty" from
-// WithContentType, and — when the signer has one — "kid". Nil options are
+// "typ" (DefaultType unless WithType is given), optional "cty" and "jku",
+// and — when the signer has one — "kid". Nil options are
 // ignored. Errors returned by a custom Signer are wrapped with context while
 // retaining their identity for errors.Is/errors.As.
 func Sign[C any](claims C, signer Signer, opts ...SignOption) (string, error) {
@@ -113,6 +125,7 @@ func Sign[C any](claims C, signer Signer, opts ...SignOption) (string, error) {
 	}
 
 	headerJSON, err := json.Marshal(Header{
+		JWKSetURL:   cfg.jwkSetURL,
 		Algorithm:   alg,
 		Type:        cfg.typ,
 		ContentType: cfg.contentType,

@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Add `WithJWKSetURL` and `SignOptions.JWKSetURL` to emit an informational
+  `jku` header, plus an HTTPS JWKS publication and rotation example.
+- Add `KeySet.JWKSHandler` to serve public keys from an HTTP endpoint.
+
 ## [1.3.1] - 2026-12-13
 
 ### Security
