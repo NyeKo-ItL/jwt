@@ -1168,10 +1168,9 @@ Notes:
 
 ### 7.1 Versioning & release
 
-- Start at `v0.x` (pre-1.0) while the API is validated against real call
-  sites; tag `v1.0.0` once it has been in production use without needing a
-  breaking change for a full release cycle.
-- Semantic versioning from `v0.1.0` onward; `CHANGELOG.md` per
+- The v1 API is stable and used in production. Breaking changes require a
+  major version bump.
+- Semantic versioning; `CHANGELOG.md` per
   [Keep a Changelog](https://keepachangelog.com/) conventions.
 - CI gate for `v1.0.0` and later: no breaking change to any exported
   identifier without a major version bump (enforced by `apidiff` or similar).

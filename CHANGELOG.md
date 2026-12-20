@@ -2,16 +2,22 @@
 
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); the project follows
-[Semantic Versioning](https://semver.org/) from `v0.1.0` onward. While on
-`v0.x` the public API may still change between minor versions.
+[Semantic Versioning](https://semver.org/). The stable v1 API is backward
+compatible across minor and patch releases.
 
 ## [Unreleased]
+
+## [1.4.0] - 2026-12-20
 
 ### Added
 
 - Add `WithJWKSetURL` and `SignOptions.JWKSetURL` to emit an informational
   `jku` header, plus an HTTPS JWKS publication and rotation example.
 - Add `KeySet.JWKSHandler` to serve public keys from an HTTP endpoint.
+
+### Documentation
+
+- Record the SD-JWT VC claim registrations in the compliance matrix.
 
 ## [1.3.1] - 2026-12-13
 
@@ -390,7 +396,9 @@ Go 1.27+.
   cross-checks every algorithm against `golang-jwt/jwt/v5` and
   `go-jose/go-jose/v4` in both directions.
 
-[Unreleased]: https://github.com/NyeKo-ItL/jwt/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/NyeKo-ItL/jwt/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/NyeKo-ItL/jwt/compare/v1.3.1...v1.4.0
+[1.3.1]: https://github.com/NyeKo-ItL/jwt/releases/tag/v1.3.1
 [1.2.0]: https://github.com/NyeKo-ItL/jwt/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/NyeKo-ItL/jwt/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/NyeKo-ItL/jwt/compare/v0.2.0...v1.0.0

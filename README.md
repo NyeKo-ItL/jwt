@@ -27,8 +27,8 @@ profile, the RFC 9999 `cmw` attestation claim, opaque tokens, revocation, and an
   against `golang-jwt/jwt/v5` and `go-jose/go-jose/v4`, continuous fuzzing, and a
   requirement-by-requirement [compliance matrix](COMPLIANCE.md).
 
-> **Status: pre-1.0.** The API may still change between minor versions; every
-> change is listed in the [CHANGELOG](CHANGELOG.md). Requires **Go 1.27.5** or later.
+> **Status: stable, used in production.** The v1 API follows Semantic Versioning.
+> Changes are listed in the [CHANGELOG](CHANGELOG.md). Requires **Go 1.27.5** or later.
 
 ## Contents
 
@@ -508,8 +508,9 @@ changes.
 - A fail-closed `apidiff` gate that computes the minimum SemVer bump; release
   tags rerun every quality/security gate and require a matching changelog section.
 
-**Versioning:** [Semantic Versioning](https://semver.org/). Before v1.0.0,
-minor versions may contain breaking changes, always listed in the changelog.
+**Versioning:** [Semantic Versioning](https://semver.org/). The stable v1 API
+remains backward compatible across minor and patch releases. Breaking changes
+require a major version bump and are documented in the changelog.
 
 ## License
 
