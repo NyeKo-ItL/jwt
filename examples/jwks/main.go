@@ -17,33 +17,6 @@ import (
 	"github.com/NyeKo-ItL/jwt"
 )
 
-// jwksHandler serves a set containing only public signing keys. KeySet supports
-// concurrent updates during rotation. Marshal before writing the response so
-// that an accidentally supplied symmetric key fails closed.
-func jwksHandler(keys *jwt.KeySet) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			w.Header().Set("Allow", "GET, HEAD")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-
-			return
-		}
-
-		body, err := json.Marshal(keys)
-		if err != nil {
-			http.Error(w, "cannot publish JWKS", http.StatusInternalServerError)
-			return
-		}
-
-		w.Header().Set("Content-Type", "application/jwk-set+json")
-		w.Header().Set("Cache-Control", "public, max-age=300")
-
-		if r.Method == http.MethodGet {
-			_, _ = w.Write(body)
-		}
-	})
-}
-
 func main() {
 	cert := flag.String("cert", "", "TLS certificate file")
 	key := flag.String("key", "", "TLS private key file")
@@ -79,7 +52,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("/.well-known/jwks.json", jwksHandler(keys))
+	mux.Handle("/.well-known/jwks.json", keys.JWKSHandler())
 	server := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServeTLS(*cert, *key))
 }

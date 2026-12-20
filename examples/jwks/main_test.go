@@ -42,7 +42,7 @@ func TestPublicationAndVerification(t *testing.T) {
 	next, nextSigner := signingKey(t, "next")
 	keys := jwt.NewKeySet(old)
 	mux := http.NewServeMux()
-	mux.Handle("/keys", jwksHandler(keys))
+	mux.Handle("/keys", keys.JWKSHandler())
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{
 			"issuer": "https://" + r.Host, "jwks_uri": "https://" + r.Host + "/keys",
@@ -192,7 +192,7 @@ func TestPublicationAndVerification(t *testing.T) {
 func TestHandlerRejectsSecrets(t *testing.T) {
 	keys := jwt.NewKeySet(jwt.FromHMACSecret([]byte("secret")))
 	rec := httptest.NewRecorder()
-	jwksHandler(keys).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	keys.JWKSHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 
 	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "secret") {
 		t.Fatalf("unexpected response: %d %s", rec.Code, rec.Body.String())

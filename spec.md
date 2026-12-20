@@ -686,6 +686,7 @@ func (s *KeySet) Add(k Key)
 func (s *KeySet) Remove(kid string)
 func (s *KeySet) Lookup(ctx context.Context, kid string) (Key, bool, error)
 func (s *KeySet) Keys(ctx context.Context) ([]Key, error) // for serving as a JWKS document
+func (s *KeySet) JWKSHandler() http.Handler // serve at the HTTPS URL advertised as jwks_uri
 
 // ParseKeySet parses a JWKS document into a ready-to-use KeySet.
 func ParseKeySet(data []byte) (*KeySet, error)

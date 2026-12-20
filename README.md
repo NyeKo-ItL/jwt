@@ -316,10 +316,11 @@ kid, err := jwt.Thumbprint(key) // stable for this public key
 if err != nil { return err }
 key.Kid, key.Use, key.Alg = kid, "sig", string(jwt.Ed25519)
 set := jwt.NewKeySet(key)
+mux.Handle("/.well-known/jwks.json", set.JWKSHandler())
 ```
 
-The example handler marshals the set before writing a response. Symmetric
-(`oct`) keys refuse to marshal (`jwt.ErrOctNotServable`); public key
+The library handler serves GET and HEAD and marshals the set before writing a
+response. Symmetric (`oct`) keys refuse to marshal (`jwt.ErrOctNotServable`); public key
 constructors do not include private material. Publish the next public key
 before signing with its new `kid`. Keep the old public key in the set until
 all tokens signed with it have expired, including allowed clock skew. Use
