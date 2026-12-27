@@ -38,6 +38,7 @@ profile, the RFC 9999 `cmw` attestation claim, opaque tokens, revocation, and an
   - [Reusable options](#reusable-options)
   - [OAuth 2.0 access tokens (RFC 9068)](#oauth-20-access-tokens-rfc-9068)
   - [Attestation CMW claim (RFC 9999)](#attestation-cmw-claim-rfc-9999)
+  - [Selective disclosure (SD-JWT, RFC 9901)](#selective-disclosure-sd-jwt-rfc-9901)
   - [OpenID Connect ID tokens over JWKS](#openid-connect-id-tokens-over-jwks)
   - [Encrypted tokens (JWE)](#encrypted-tokens-jwe)
   - [HTTP middleware (RFC 6750)](#http-middleware-rfc-6750)
@@ -197,6 +198,41 @@ key lookup by `kid` only, no `none`), requires the `cty`, and skips the JWT
 `exp` / `iss` / `aud` checks, which do not apply to a CMW. Only the compact
 serialization is supported. The CBOR forms (CWT `cmw`, CBOR tags, X.509
 extension, COSE signing) are out of scope for a JWT library.
+
+### Selective disclosure (SD-JWT, RFC 9901)
+
+`SignSDJWT` replaces chosen claims with salted digests and returns the
+Issuer-signed JWT plus the Disclosures that reveal them. The Holder reveals a
+subset with `Present`, and proves possession of its key with `WithKeyBinding`.
+`VerifySDJWT` is the Verifier side.
+
+```go
+issued, err := jwt.SignSDJWT(claims, issuerSigner, jwt.SDOptions{
+    Disclosable: []string{"/email", "/address/locality"}, // JSON Pointers
+    Decoys:      map[string]int{"": 2},                   // hide the claim count
+    HolderKey:   &holderKey,                              // cnf.jwk, for Key Binding
+})
+
+// Holder: reveal only the e-mail address, bound to this Verifier's nonce.
+held, err := jwt.VerifySDJWT(ctx, issued.String(), &claims, issuerKeys,
+    jwt.SDVerifyOptions{AsHolder: true}, jwt.WithAllowedAlgorithms(jwt.ES256))
+pres, err := held.Present("/email")
+pres, err = pres.WithKeyBinding(holderSigner, jwt.SDKeyBindingParams{Audience: aud, Nonce: nonce})
+
+// Verifier: the policy is the Verifier's, never the Holder's.
+res, err := jwt.VerifySDJWT(ctx, pres.String(), &claims, issuerKeys, jwt.SDVerifyOptions{
+    RequireKeyBinding:    true,
+    KeyBindingAudience:   aud,
+    KeyBindingNonce:      nonce,
+    KeyBindingAlgorithms: []jwt.Algorithm{jwt.ES256},
+}, jwt.WithAllowedAlgorithms(jwt.ES256), jwt.WithIssuer(issuer))
+```
+
+Verification rejects altered, repeated or unmatched Disclosures, reserved or
+colliding claim names, and unsupported or disallowed `_sd_alg`; undisclosed
+digests and decoys are accepted. Inputs are bounded (1 MiB, 1024 Disclosures
+by default, nesting depth 64). Not implemented: the JWS JSON serialization
+(RFC 9901 §8). A runnable program is in [`examples/sdjwt`](examples/sdjwt).
 
 ### OpenID Connect ID tokens over JWKS
 
@@ -476,6 +512,7 @@ Do not open a public issue.
 | [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750) Bearer tokens                                                                                               | Header method, challenges, error codes       |
 | [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) JWT access tokens                                                                                           | Claims, `at+jwt`, validation                 |
 | [RFC 9999](https://www.rfc-editor.org/rfc/rfc9999) RATS Conceptual Message Wrapper                                                                             | JSON `cmw` claim, signed CMW (§4.2)         |
+| [RFC 9901](https://www.rfc-editor.org/rfc/rfc9901) SD-JWT                                                                                                                    | Compact serialization, Key Binding           |
 | [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) / [Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html) | ID-token claims, JWKS discovery              |
 
 The per-requirement status — implemented, opt-in, not implemented, and the few

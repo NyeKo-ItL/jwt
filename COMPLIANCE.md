@@ -237,6 +237,41 @@ alias shown in `interop/jws_test.go`.
 | 4           | Obtain keys from AS metadata `jwks_uri` (RFC 8414)                         | 🟡 Pass the URI to `NewKeyFetcher`; `DiscoverJWKSURI` implements OIDC Discovery, not RFC 8414                                                                                         | —                                                                                      |
 | 4           | Scope-based authorization                                                  | 🟡 Application logic; `WriteInsufficientScope` for the response                                                                                                                       | `TestWriteInsufficientScope`                                                           |
 
+## RFC 9901 — Selective Disclosure for JWTs (SD-JWT)
+
+Compact serialization only. Code: `sdjwt.go`, `sdjwt_issue.go`,
+`sdjwt_present.go`. Vectors: `testdata/vectors/sdjwt.json` (RFC §5.1, §5.2,
+A.1–A.4, verbatim). Interop (`interop/sdjwt_test.go`): the Python `sd-jwt`
+reference and `go-sd-jwt`, both directions.
+
+| §         | Requirement                                                                                     | Status                                                                                                          | Tests                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 4         | Format `JWT~D1~...~DN~[KB]`; final `~` mandatory                                                | ✅ `ParseSDJWT` rejects a missing tilde, empty Disclosures and malformed base64url                                | `TestParseSDJWTFraming`                                                  |
+| 4.1       | Issuer-signed JWT is a JWS; `none` forbidden; algorithm allowlist                              | ✅ Verified through the `Parse` path: mandatory `WithAllowedAlgorithms`, `none` refused                           | `TestVerifySDJWTIssuerJWTChecks`                                         |
+| 4.1.1     | `_sd_alg`; default sha-256; Verifier restricts                                                  | ✅ sha-256/384/512 and sha3-256/384/512; `SDVerifyOptions.AllowedHashAlgorithms`; unknown names rejected          | `TestSDJWTEveryHashAlgorithm`, `TestSDDigestKnownAnswers`            |
+| 4.1.2     | Holder key in `cnf`                                                                             | ✅ `SDOptions.HolderKey` emits `cnf.jwk`; the verifier also resolves other `cnf` forms via `HolderKeyResolver`    | `TestVerifySDJWTHolderKeyResolution`                                     |
+| 4.2.1–2   | Disclosures `[salt, name, value]` / `[salt, value]`                                             | ✅ Wrong arity, non-string salt or name rejected; both JSON encodings of a Disclosure accepted                    | `TestVerifySDJWTRejectsManipulation`, `TestSDDisclosureEncodingVariantsAreAccepted` |
+| 4.2.3     | Digest over the Disclosure as transmitted                                                       | ✅ Never re-encoded                                                                                               | `TestSDDigestKnownAnswers`                                               |
+| 4.2.4     | `_sd` array, sorted/randomised; `{"...": digest}` array elements                                | ✅ Issuer sorts `_sd`; array digests keep position                                                                | `TestSignSDJWTHidesOrderAndUsesFreshSalts`                                        |
+| 4.2.5     | Decoy digests                                                                                   | ✅ `SDOptions.Decoys`; verifier accepts undisclosed digests and decoys                                            | `TestSDJWTRoundTrip`                                           |
+| 4.2.6     | Recursive Disclosures                                                                           | ✅ Issue, present (ancestors followed) and verify; depth bounded at 64                                            | `TestSDJWTRoundTrip`, `TestPresentSelection`                         |
+| 4.3       | Key Binding JWT: `typ` `kb+jwt`; `iat`, `aud`, `nonce`, `sd_hash`                               | ✅ `SDJWT.WithKeyBinding` / verifier                                                                              | `TestVerifySDJWTKeyBindingRules`, `TestSDKnownAnswerKeyBindingFailures`       |
+| 7.1       | Verification: signature, `_sd_alg`, every Disclosure matched once, no duplicates, reserved names | ✅ Unmatched, repeated and altered Disclosures, repeated digests, name collisions, misplaced `...`, nested `_sd_alg` rejected | `TestVerifySDJWTRejectsManipulation` (about 45 cases), `FuzzVerifySDJWT`, `FuzzProcessSDPayload` |
+| 7.1       | Claims validated on the processed payload                                                       | ✅ `exp`, `nbf`, `iss`, `aud` through the usual `ParseOption`s, after processing                                  | `TestVerifySDJWTValidityClaims`                                          |
+| 7.2       | Holder processing                                                                               | ✅ `SDVerifyOptions.AsHolder`; `SDResult.Present`, then `WithKeyBinding` last                                     | `TestPresentSelection`, `TestWithKeyBindingValidation`                           |
+| 7.3       | Verifier decides on Key Binding by policy, not by what was sent                                 | ✅ `RequireKeyBinding` rejects a bare SD-JWT (`ErrMissingKeyBinding`); mandatory algorithm allowlist, `aud` exact match, nonce constant-time, `iat` window, `sd_hash`; symmetric holder keys refused | `TestVerifySDJWTKeyBindingRules`                    |
+| 8         | JWS JSON serialization                                                                          | ⛔ Optional serialization; the compact form is the one every profile uses                                          | —                                                                        |
+| 9.3       | Salts: at least 128 bits of fresh entropy                                                       | ✅ 16 bytes from `crypto/rand` per Disclosure                                                                     | `TestSignSDJWTHidesOrderAndUsesFreshSalts`                                        |
+| 9.7       | Validity claims never selectively disclosable                                                   | ✅ `iss`, `exp`, `nbf`, `cnf`, and `aud` as a whole refused at issuance                                           | `TestSignSDJWTRejectsBadInput`                                           |
+| 9.11      | Explicit typing                                                                                 | ✅ `typ: sd-jwt` by default, `WithType` for profiles; `WithRequiredType` on verification                          | `TestVerifySDJWTIssuerJWTChecks`                                                          |
+
+Deliberate limits: inputs are capped at 1 MiB and 1024 Disclosures
+(`SDVerifyOptions.MaxDisclosures`), nesting at depth 64. The processed payload
+must be a JSON object with unique member names. A Key Binding JWT sent when
+the Verifier did not require one is ignored, never verified. The interop
+`go-sd-jwt` panics on a `null` Disclosure value, so that one case is skipped
+for it only.
+
 ## SD-JWT VC claims (standards watch, 2026-12-20)
 
 The [IANA JWT registry](https://www.iana.org/assignments/jwt/jwt.xhtml#claims)
@@ -246,8 +281,9 @@ Section 2.2.2.1 defines `vct` as the credential type identifier; section
 2.2.2.2 defines `aka_vcts` as additional type identifiers, excluding `vct`.
 Section 6 defines `vct#integrity` for the type metadata document.
 
-This library does not implement the SD-JWT VC profile, selective disclosure or
-type metadata retrieval and integrity checks. These registrations therefore
+Selective disclosure itself is implemented (RFC 9901, above). This library does
+not implement the SD-JWT VC profile or type metadata retrieval and integrity
+checks. These registrations therefore
 require no change to the generic JWT, OIDC or access token claim models.
 Applications may represent these claims in their own claim structs; profile
 validation and any metadata retrieval policy remain their responsibility.

@@ -29,3 +29,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: standards
+
+  - package-ecosystem: pip
+    directory: "/interop/sdjwtref"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: interop

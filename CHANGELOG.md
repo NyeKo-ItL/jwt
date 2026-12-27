@@ -7,6 +7,17 @@ compatible across minor and patch releases.
 
 ## [Unreleased]
 
+### Added
+
+- Add SD-JWT (RFC 9901, compact serialization): `SignSDJWT` issues with
+  selectively disclosable claims, decoys and an optional holder key;
+  `VerifySDJWT` verifies the Issuer-signed JWT, every Disclosure and an
+  optional Key Binding JWT; `SDResult.Present` and `SDJWT.WithKeyBinding`
+  build presentations. Altered, repeated and unmatched Disclosures are
+  rejected; Key Binding is a Verifier policy with a mandatory algorithm
+  allowlist, audience and nonce. Tested against the RFC vectors, two fuzz
+  targets, and interop with the Python `sd-jwt` reference and `go-sd-jwt`.
+
 ## [1.4.0] - 2026-12-20
 
 ### Added

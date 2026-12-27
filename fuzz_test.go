@@ -52,3 +52,73 @@ func FuzzParseKeySet(f *testing.F) {
 		_, _ = ParseKey([]byte(doc))
 	})
 }
+
+func FuzzVerifySDJWT(f *testing.F) {
+	fx := newSDFixture(f)
+
+	issued, err := SignSDJWT(fx.claims(), fx.issuer, SDOptions{
+		Disclosable: []string{"/email", "/address", "/address/locality", "/nationalities/1"},
+		Decoys:      map[string]int{"": 2},
+		HolderKey:   &fx.holderKey,
+	})
+	if err != nil {
+		f.Fatal(err)
+	}
+
+	bound, err := issued.WithKeyBinding(fx.holder, SDKeyBindingParams{Audience: "a", Nonce: "n", IssuedAt: sdNow})
+	if err != nil {
+		f.Fatal(err)
+	}
+
+	f.Add(issued.String())
+	f.Add(bound.String())
+	f.Add("")
+	f.Add("a.b.c~")
+	f.Add("a.b.c~~")
+	f.Add("a.b.c~WyJhIiwiYiIsImMiXQ~")
+
+	// Unsigned payloads that exercise the processing of digests and
+	// Disclosures, signed so that the fuzzer reaches them.
+	for _, payload := range []string{
+		`{"_sd":["x"],"a":[{"...":"y"}]}`,
+		`{"_sd_alg":"sha-512","_sd":[]}`,
+		`{"a":{"_sd":["` + sdDigest(sdDisc("s", "k", "v")) + `"]}}`,
+	} {
+		f.Add(fx.forge(f, payload, sdDisc("s", "k", "v")))
+	}
+
+	opts := SDVerifyOptions{RequireKeyBinding: true, KeyBindingAudience: "a", KeyBindingNonce: "n", KeyBindingAlgorithms: []Algorithm{ES256}}
+
+	f.Fuzz(func(t *testing.T, sd string) {
+		var claims map[string]any
+
+		_, _ = VerifySDJWT(context.Background(), sd, &claims, fx.issuerKeys, opts, WithAllowedAlgorithms(Ed25519), sdClock())
+		_, _ = VerifySDJWT(context.Background(), sd, &claims, fx.issuerKeys, SDVerifyOptions{AsHolder: true}, WithAllowedAlgorithms(Ed25519), sdClock())
+		_, _ = ParseSDJWT(sd)
+	})
+}
+
+// processSDPayload fuzzes the Disclosure processing without a signature, the
+// code that handles the most attacker-controlled structure.
+func FuzzProcessSDPayload(f *testing.F) {
+	f.Add(`{"_sd":["x"],"a":[{"...":"y"}]}`, sdDisc("s", "k", "v"), sdDisc("s2", "w"))
+	f.Add(`{"_sd":["`+sdDigest(sdDisc("s", "k", "v"))+`"]}`, sdDisc("s", "k", "v"), "")
+	f.Add(`[1]`, "", "")
+
+	f.Fuzz(func(t *testing.T, payload, d1, d2 string) {
+		discl := make([]string, 0, 2)
+
+		for _, d := range []string{d1, d2} {
+			if d != "" {
+				discl = append(discl, d)
+			}
+		}
+
+		p, err := newSDProcessor(SDSHA256, discl)
+		if err != nil {
+			return
+		}
+
+		_, _ = p.process([]byte(payload))
+	})
+}
