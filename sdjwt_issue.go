@@ -61,6 +61,13 @@ func SignSDJWT[C any](claims C, signer Signer, sd SDOptions, opts ...SignOption)
 }
 
 func signSDJWT[C any](claims C, signer Signer, sd SDOptions, entropy io.Reader, opts ...SignOption) (SDJWT, error) {
+	return signSDJWTWith(claims, signer, sd, entropy, false, opts...)
+}
+
+// signSDJWTWith is signSDJWT with the profile switch SD-JWT VC needs: when
+// omitUnusedAlg is set and nothing is hidden, the payload carries neither
+// "_sd" nor "_sd_alg" (draft-ietf-oauth-sd-jwt-vc-28 §2.2.2.5).
+func signSDJWTWith[C any](claims C, signer Signer, sd SDOptions, entropy io.Reader, omitUnusedAlg bool, opts ...SignOption) (SDJWT, error) {
 	hashAlg := sd.HashAlgorithm
 	if hashAlg == "" {
 		hashAlg = SDSHA256
@@ -129,7 +136,9 @@ func signSDJWT[C any](claims C, signer Signer, sd SDOptions, entropy io.Reader, 
 		return SDJWT{}, fmt.Errorf("%w: claims JSON: %w", ErrInvalidClaims, errNotObject)
 	}
 
-	out[sdHashClaim] = string(hashAlg)
+	if !omitUnusedAlg || len(iss.disclosures) != 0 || len(sd.Decoys) != 0 {
+		out[sdHashClaim] = string(hashAlg)
+	}
 
 	payload, err := jsonv2.Marshal(out, jsonv2.Deterministic(true))
 	if err != nil {

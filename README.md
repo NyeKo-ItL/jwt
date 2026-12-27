@@ -39,6 +39,7 @@ profile, the RFC 9999 `cmw` attestation claim, opaque tokens, revocation, and an
   - [OAuth 2.0 access tokens (RFC 9068)](#oauth-20-access-tokens-rfc-9068)
   - [Attestation CMW claim (RFC 9999)](#attestation-cmw-claim-rfc-9999)
   - [Selective disclosure (SD-JWT, RFC 9901)](#selective-disclosure-sd-jwt-rfc-9901)
+  - [Verifiable credentials (SD-JWT VC)](#verifiable-credentials-sd-jwt-vc)
   - [OpenID Connect ID tokens over JWKS](#openid-connect-id-tokens-over-jwks)
   - [Encrypted tokens (JWE)](#encrypted-tokens-jwe)
   - [HTTP middleware (RFC 6750)](#http-middleware-rfc-6750)
@@ -233,6 +234,61 @@ colliding claim names, and unsupported or disallowed `_sd_alg`; undisclosed
 digests and decoys are accepted. Inputs are bounded (1 MiB, 1024 Disclosures
 by default, nesting depth 64). Not implemented: the JWS JSON serialization
 (RFC 9901 §8). A runnable program is in [`examples/sdjwt`](examples/sdjwt).
+
+### Verifiable credentials (SD-JWT VC)
+
+`SignSDJWTVC` and `VerifySDJWTVC` apply the
+[SD-JWT VC profile (draft-28)](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-sd-jwt-vc-28)
+to the SD-JWT API above: `typ` is `dc+sd-jwt`, `vct` is required, `aka_vcts`
+and `vct#integrity` follow the draft, and `iss`, `exp`, `nbf`, `cnf`, `vct`,
+`status` and the like can never be disclosable. The Verifier states the types
+it accepts; a credential matches by its `vct` or one of its `aka_vcts`.
+
+```go
+res, err := jwt.VerifySDJWTVC(ctx, presentation, &claims, issuerKeys, jwt.VCVerifyOptions{
+    AcceptedTypes: []string{"urn:example:eudi:pid"},
+    SDVerifyOptions: jwt.SDVerifyOptions{ // holder binding, when the credential must be presented by its Holder
+        RequireKeyBinding: true, KeyBindingAudience: aud, KeyBindingNonce: nonce,
+        KeyBindingAlgorithms: []jwt.Algorithm{jwt.ES256},
+    },
+}, jwt.WithAllowedAlgorithms(jwt.ES256), jwt.WithIssuer(issuer))
+```
+
+**Type Metadata is opt-in and never follows a URL on its own.** Set
+`VCVerifyOptions.TypeMetadata` to a `TypeMetadataSource` and the credential's
+metadata is retrieved (`vct`, then each `extends`), checked against
+`vct#integrity` and `extends#integrity`, merged, and the claims are validated
+against it (`mandatory`, `sd`). Any failure rejects. Sources: `TypeMetadataSet`
+(documents you already hold, offline) or `TypeMetadataFetcher`, which requires
+your URL policy and only contacts hosts it approves:
+
+```go
+fetcher := jwt.NewTypeMetadataFetcher(func(u *url.URL) error {
+    if u.Host != "types.example.com" {
+        return errors.New("type host not approved")
+    }
+    return nil
+})
+opts := jwt.VCVerifyOptions{AcceptedTypes: types, TypeMetadata: fetcher, RequireTypeIntegrity: true}
+```
+
+Fetches are HTTPS only (every redirect too), 256 KiB and 30 s at most, JSON
+only, and made through a client that refuses to connect to loopback,
+private-use, link-local and other non-global addresses, which also stops DNS
+rebinding. The Issuer's keys are your decision (draft §2.5): pass keys you
+have authenticated, or let `IssuerMetadataResolver` find them from the
+JWT VC Issuer Metadata of an `iss` your policy approves:
+
+```go
+resolver := jwt.NewIssuerMetadataResolver(allowIssuerHosts)
+keys, issuer, err := resolver.KeysFor(ctx, presentation)
+res, err := jwt.VerifySDJWTVC(ctx, presentation, &claims, keys, opts, jwt.WithAllowedAlgorithms(jwt.ES256), jwt.WithIssuer(issuer))
+```
+
+`ComputeIntegrity` produces the `vct#integrity` of a document an Issuer
+publishes. Not implemented: token status list resolution (`status` is carried,
+checking it is yours), the inline X.509 key mechanism, and rendering of display
+metadata. A runnable offline program is in [`examples/sdjwtvc`](examples/sdjwtvc).
 
 ### OpenID Connect ID tokens over JWKS
 
@@ -513,6 +569,7 @@ Do not open a public issue.
 | [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) JWT access tokens                                                                                           | Claims, `at+jwt`, validation                 |
 | [RFC 9999](https://www.rfc-editor.org/rfc/rfc9999) RATS Conceptual Message Wrapper                                                                             | JSON `cmw` claim, signed CMW (§4.2)         |
 | [RFC 9901](https://www.rfc-editor.org/rfc/rfc9901) SD-JWT                                                                                                                    | Compact serialization, Key Binding           |
+| [SD-JWT VC](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-sd-jwt-vc-28) (draft-28)                                                                  | `dc+sd-jwt`, Type Metadata, Issuer Metadata  |
 | [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) / [Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html) | ID-token claims, JWKS discovery              |
 
 The per-requirement status — implemented, opt-in, not implemented, and the few

@@ -272,21 +272,59 @@ the Verifier did not require one is ignored, never verified. The interop
 `go-sd-jwt` panics on a `null` Disclosure value, so that one case is skipped
 for it only.
 
-## SD-JWT VC claims (standards watch, 2026-12-20)
+## draft-ietf-oauth-sd-jwt-vc-28 — SD-JWT VC
 
-The [IANA JWT registry](https://www.iana.org/assignments/jwt/jwt.xhtml#claims)
-lists `vct`, `aka_vcts` and `vct#integrity` for
-[draft-ietf-oauth-sd-jwt-vc-28](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-sd-jwt-vc-28).
-Section 2.2.2.1 defines `vct` as the credential type identifier; section
-2.2.2.2 defines `aka_vcts` as additional type identifiers, excluding `vct`.
-Section 6 defines `vct#integrity` for the type metadata document.
+[draft-ietf-oauth-sd-jwt-vc-28](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-sd-jwt-vc-28)
+is an Internet-Draft, not an RFC: the section numbers and rules can still
+change, and the weekly standards-watch reports the IANA registrations it
+defines (`vct`, `aka_vcts`, `vct#integrity` in the JWT claims registry). The
+profile builds on RFC 9901 (above). Code: `sdjwtvc.go` (profile and
+integrity), `sdjwtvc_typemeta.go` (Type Metadata), `sdjwtvc_fetch.go`
+(HTTPS retrieval, Issuer Metadata). Vectors: `testdata/vectors/sdjwtvc.json`
+(Figures 7, 8, 10, 24 and 26, verbatim). Interop: `interop/sdjwtvc_test.go`
+(Python `sd-jwt` reference and `go-sd-jwt`; SRI strings against `hashlib`).
 
-Selective disclosure itself is implemented (RFC 9901, above). This library does
-not implement the SD-JWT VC profile or type metadata retrieval and integrity
-checks. These registrations therefore
-require no change to the generic JWT, OIDC or access token claim models.
-Applications may represent these claims in their own claim structs; profile
-validation and any metadata retrieval policy remain their responsibility.
+| §         | Requirement                                                                              | Status                                                                                                                                  | Tests                                                                            |
+| --------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 2.1       | Media type `application/dc+sd-jwt`                                                       | ✅ `SDJWTVCMediaType`                                                                                                                   | —                                                                                |
+| 2.2       | SD-JWT format of RFC 9901 §4; JWS JSON serialization not precluded                       | ✅ Compact form; the JSON serialization is ⛔ (see RFC 9901 §8)                                                                         | `TestKnownAnswerSDJWTVC`                                                         |
+| 2.2.1     | `typ` header MUST be `dc+sd-jwt`                                                         | ✅ `SignSDJWTVC` sets it and refuses an override; `VerifySDJWTVC` requires it and no caller option can weaken it. The pre-draft `vc+sd-jwt` is refused | `TestSDJWTVCTypeCannotBeOverridden`, `TestVerifySDJWTVCRejectsProfileViolations` |
+| 2.2.2.1   | `vct` REQUIRED, case-sensitive string, a Collision-Resistant Name                        | ✅ Required on issue and verify; an absolute URI (URL, URN), domain name, OID or UUID                                                   | `TestSignSDJWTVCRejectsBadInput`, `TestSignSDJWTVCAcceptsNameForms`              |
+| 2.2.2.2   | `aka_vcts`: non-empty array of names, not containing `vct`                               | ✅ Enforced (also: no duplicates, at most 64). Type matching uses `vct` or `aka_vcts` only: `VCVerifyOptions.AcceptedTypes`            | `TestVerifySDJWTVCAcceptsAKAVCTs`, `TestVerifySDJWTVCRejectsProfileViolations`   |
+| 2.2.2.3   | `iss`, `nbf`, `exp`, `cnf`, `vct`, `vct#integrity`, `aka_vcts`, `status`, and their subclaims, never in a Disclosure | ✅ Refused at issuance; a Disclosure of one (or of a subclaim, or of an element of an array below) is rejected at verification | `TestSignSDJWTVCRejectsBadInput`, `TestVerifySDJWTVCRejectsProfileViolations`    |
+| 2.2.2.3   | `sub`, `iat` may be disclosed                                                            | ✅ No restriction                                                                                                                       | `TestSDJWTVCRoundTrip`                                                           |
+| 2.2.2.3   | `cnf` for Key Binding; `cnf` independence from `sub`/`iss` (§2.2.2.3.1)                 | ✅ `SDOptions.HolderKey` emits `cnf.jwk`; no `sub`/`iss` is required with `cnf`                                                         | `TestSDJWTVCRoundTrip`                                                           |
+| 2.2.2.3   | `status`: SHOULD be checked                                                              | 🟡 Carried as `VCClaims.Status`; resolving a Token Status List is the Verifier's policy (revocation) and is not implemented            | `TestSignSDJWTVCUsesVCClaims`                                                    |
+| 2.2.2.5   | Without selectively disclosable claims: no `_sd`, no Disclosures                         | ✅ `SignSDJWTVC` emits neither `_sd` nor `_sd_alg` and refuses decoys without claims; a Holder rejects digests with no Disclosures (a Verifier cannot: a presentation may reveal nothing) | `TestSDJWTVCWithoutDisclosableClaims`, `TestKnownAnswerSDJWTVCNegatives`         |
+| 2.4       | Process as RFC 9901 §7; Key Binding verified with `cnf` when required                   | ✅ `VerifySDJWTVC` = `VerifySDJWT` + the profile. Holder binding is `RequireKeyBinding` with audience, nonce and algorithm allowlist   | `TestKnownAnswerSDJWTVC`, `TestSDJWTVCRoundTrip`                                 |
+| 2.5       | Issuer key discovery and validation by an approved mechanism                             | 🟡 The caller passes keys it has authenticated for the Issuer. JWT VC Issuer Metadata is provided (below); the inline X.509 mechanism is ⛔ (`x5c` is never used to select a key: validate the chain yourself and pass the key, or use `WithVerifierProvider`) | `TestIssuerMetadataResolver`                                                     |
+| 3         | Retrieval: HTTPS only, redirects limited and re-validated, time- and size-bound, content checked, error bodies unused | ✅ `TypeMetadataFetcher`, `IssuerMetadataResolver`: https on every hop, 256 KiB, 30 s, 10 redirects, `application/json` only, 200 only | `TestTypeMetadataFetcher`, `TestIssuerMetadataResolver`                          |
+| 3, 5.3.4  | Caching: HTTP caching; integrity-pinned documents reusable                               | ✅ `Cache-Control` honoured and capped (1 h); with integrity metadata the document is reused whatever the headers say; the cache holds 256 entries | `TestTypeMetadataFetcherCaching`, `TestMetadataCacheIsBounded`                   |
+| 4         | JWT VC Issuer Metadata at `/.well-known/jwt-vc-issuer`; `iss` form, trailing `/`, no dot-segments | ✅ `IssuerMetadataURL`                                                                                                           | `TestIssuerMetadataURL`                                                          |
+| 4.2, 4.3  | `issuer` identical to `iss`; exactly one of `jwks` and `jwks_uri`                        | ✅ Otherwise the data is not used                                                                                                       | `TestIssuerMetadataResolver`                                                     |
+| 5.2       | Type Metadata is a JSON object with `vct`; unknown properties ignored                    | ✅ `ParseTypeMetadata` (duplicate members rejected, bounded)                                                                            | `TestParseTypeMetadata`, `TestParseTypeMetadataRejects`, `FuzzParseTypeMetadata` |
+| 5.3       | Retrieved document's `vct` identical to the reference                                  | ✅ For the credential and for every `extends`                                                                                           | `TestResolveTypeMetadataStructuralFailures`                                      |
+| 5.3.1     | Retrieve from the `vct` URL — "at the consumer's discretion"                           | ✅ Only through a `TypeMetadataFetcher` the application builds with a mandatory URL policy; the library never follows a URL from a token on its own | `TestTypeMetadataFetcher`                                                        |
+| 5.3.2–3   | Registry, ecosystem-defined methods, local cache                                         | ✅ `TypeMetadataSource` (any implementation), `TypeMetadataSet` (documents the application holds)                                       | `TestResolveTypeMetadataExtendsExample`                                          |
+| 5.4, 7.4  | `extends` resolved first; circular dependencies detected                                 | ✅ Cycles and chains deeper than `MaxTypeMetadataDepth` (8) rejected; `extends` never changes the credential's types                 | `TestResolveTypeMetadataStructuralFailures`                                      |
+| 5.5, 5.5.2| Display metadata; a child's `display` replaces the base's                             | 🟡 Parsed and inherited as published (`TypeMetadata.Display`); rendering, `svg_templates` and fetching logos are not implemented        | `TestResolveTypeMetadataRules`                                                   |
+| 5.6       | Claim metadata: `path`, `mandatory`, `sd`; validate the processed payload                | ✅ `TypeMetadata.ValidateClaims`: path errors, mandatory claims, `sd` always/never, judged on the claim itself                          | `TestVerifySDJWTVCClaimMetadata`                                                 |
+| 5.6.1.2   | Path evaluation: strings, `null`, indices against the credential as issued               | ✅ Undisclosed array elements are counted; a path below one selects nothing                                                            | `TestVerifySDJWTVCClaimMetadata`                                                 |
+| 5.6       | A Verifier MUST NOT treat absence of a disclosable claim as a missing mandatory claim    | ✅ A missing claim fails only where nothing could be hidden (no undisclosed digest in the object, or index beyond the issued array)     | `TestVerifySDJWTVCClaimMetadata`                                                 |
+| 5.6.5     | Claim metadata inherited and overridden by path                                          | ✅ `ResolveTypeMetadata`                                                                                                                | `TestResolveTypeMetadataExtendsExample`                                          |
+| 5.6.5.1   | A child cannot relax `sd` (always/never) or `mandatory`                                  | ✅ Rejected with `ErrTypeMetadata`                                                                                                      | `TestResolveTypeMetadataRules`                                                   |
+| 5.7       | Type Metadata fully processed; failure, or unavailability when required, rejects        | ✅ Setting `VCVerifyOptions.TypeMetadata` makes processing mandatory: any failure rejects. Without a source nothing is processed        | `TestVerifySDJWTVCTypeMetadataEndToEnd`                                          |
+| 6         | `vct#integrity`, `extends#integrity`: SRI string, strongest supported algorithm, any matching expression, unsupported rejects | ✅ `VerifyIntegrity`, `ComputeIntegrity`; verified before a document is parsed; `RequireTypeIntegrity` demands `vct#integrity` | `TestIntegrityKnownAnswers`, `TestVerifyIntegrityRules`, `FuzzVerifyIntegrity`, interop (`hashlib`) |
+| 6         | `uri#integrity` of rendering resources                                                   | ⛔ Rendering resources are not fetched; `VerifyIntegrity` is available to applications that do                                         | —                                                                                |
+| 7.1       | SSRF: https, no internal or non-global address, every redirect                           | ✅ Three layers: mandatory application URL policy, built-in host rules (no IP literal, `localhost`, single-label, `.internal`, userinfo), and a default client that refuses to *connect* to non-global addresses, so DNS rebinding fails too | `TestTypeMetadataFetcher`, `TestIsGloballyReachable`                             |
+| 7.3       | Attacker cannot choose the verification mechanism for an Issuer                          | ✅ The mechanism is the application's: keys are passed in, or `IssuerMetadataResolver` only for URLs its policy approves; `x5c` is ignored | `TestIssuerMetadataResolver`                                                     |
+| 7.7       | `vct`/`aka_vcts`/`extends` confer no authorization to issue                              | 🟡 Documented. The library never infers trust from types; deciding that an Issuer may issue a type is the Verifier's check            | —                                                                                |
+| 7.8       | Trust in Type Metadata depends on its publisher                                          | 🟡 The URL policy and `TypeMetadataSet` are where an application names publishers it trusts; integrity pins the content               | —                                                                                |
+| 9.1–9.3   | IANA: claims, media type, `jwt-vc-issuer` well-known URI                                 | ✅ `VCTClaimName`, `VCTIntegrityClaimName`, `AKAVCTsClaimName`, `SDJWTVCMediaType`, `IssuerMetadataURL`                                | —                                                                                |
+
+Limits: Type Metadata documents are capped at 1 MiB (256 KiB over HTTP), 1024
+claim entries and 32-element paths; `aka_vcts` at 64 entries; integrity
+metadata at 4 KiB.
 
 ## RFC 9999 — RATS Conceptual Message Wrapper (CMW)
 
