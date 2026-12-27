@@ -18,9 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Go 1.27.5 is the minimum supported version. Run on every supported
-        # runner because crypto implementations vary by operating system.
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Go 1.27.5 is the minimum supported version. Cover Linux amd64,
+        # Linux arm64 and Windows: crypto assembly paths vary by architecture
+        # and the library only uses the Go standard library on every OS.
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
         go: ["1.27.5"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
