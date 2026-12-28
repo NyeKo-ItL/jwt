@@ -30,6 +30,9 @@ go test -race ./...
 
 # cross-library interop (separate module, its own go.mod)
 cd interop && go test ./...
+# SD-JWT interop also needs the Python reference (skipped if missing; CI requires it):
+#   python3 -m venv .venv && .venv/bin/pip install --require-hashes -r interop/sdjwtref/requirements.txt
+#   JWT_INTEROP_PYTHON=$PWD/.venv/bin/python JWT_INTEROP_REQUIRE_REFERENCE=1 go test ./...
 
 # fuzz smoke
 go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 30s .

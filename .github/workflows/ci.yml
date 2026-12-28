@@ -88,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [FuzzParse, FuzzDecryptClaims, FuzzParseKeySet]
+        target: [FuzzParse, FuzzDecryptClaims, FuzzParseKeySet, FuzzVerifySDJWT, FuzzProcessSDPayload]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -99,8 +99,9 @@ jobs:
       - run: go test -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime 30s .
 
   interop:
-    # Cross-checks against golang-jwt/jwt/v5 and go-jose/go-jose/v4. Its own
-    # module, so those deps never reach importers of the main package.
+    # Cross-checks against golang-jwt/jwt/v5, go-jose/go-jose/v4, go-sd-jwt and
+    # the Python sd-jwt reference (hash-pinned). Its own module, so those deps
+    # never reach importers of the main package.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -110,7 +111,18 @@ jobs:
           go-version: "1.27.5"
           check-latest: true
           cache-dependency-path: interop/go.sum
-      - run: cd interop && go test ./...
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the SD-JWT reference implementation
+        run: |
+          python -m venv "$RUNNER_TEMP/sdref"
+          "$RUNNER_TEMP/sdref/bin/pip" install --require-hashes -r interop/sdjwtref/requirements.txt
+      - name: Interop tests
+        env:
+          JWT_INTEROP_PYTHON: ${{ runner.temp }}/sdref/bin/python
+          JWT_INTEROP_REQUIRE_REFERENCE: "1"
+        run: cd interop && go test ./...
 
   standards-watch-tool:
     # Unit tests for the scheduled standards-watch tool (its own module,
