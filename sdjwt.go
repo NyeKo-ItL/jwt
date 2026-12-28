@@ -271,6 +271,8 @@ type SDResult struct {
 	// KeyBinding is the verified Key Binding JWT; nil when Key Binding was not
 	// required, in which case any Key Binding JWT sent is ignored.
 	KeyBinding *SDKeyBinding
+
+	layout *sdLayout
 }
 
 // HolderKeyResolver maps the "cnf" claim of an SD-JWT to the Holder's public
@@ -335,6 +337,33 @@ type sdProcessor struct {
 	seen        map[string]struct{}
 	used        []bool
 	matched     []SDDisclosure
+	layout      *sdLayout
+}
+
+// sdLayout records what the processed payload no longer shows: the digests
+// that matched no Disclosure. SD-JWT VC claim metadata is defined against the
+// credential "as issued" (draft-ietf-oauth-sd-jwt-vc-28 §5.6), so it needs the
+// positions of undisclosed array elements and to know whether an object could
+// be hiding properties.
+type sdLayout struct {
+	// hidden maps the JSON Pointer of a processed object to the number of
+	// digests of its "_sd" array that matched no Disclosure (undisclosed
+	// claims or decoys: the two cannot be told apart).
+	hidden map[string]int
+	// arrays maps the JSON Pointer of a processed array to its elements as
+	// issued, in order.
+	arrays map[string][]sdSlot
+	// digests counts every digest seen in "_sd" arrays and array elements.
+	digests int
+}
+
+// sdSlot is one array element as issued.
+type sdSlot struct {
+	// index is the position in the processed array; -1 for an element that
+	// was not disclosed.
+	index int
+	// fromDisclosure reports an element revealed by a Disclosure.
+	fromDisclosure bool
 }
 
 func invalidSD(format string, args ...any) error {
@@ -352,6 +381,7 @@ func newSDProcessor(hashAlg SDHashAlgorithm, encoded []string) (*sdProcessor, er
 		byDigest:    make(map[string]int, len(encoded)),
 		seen:        make(map[string]struct{}),
 		used:        make([]bool, len(encoded)),
+		layout:      &sdLayout{hidden: map[string]int{}, arrays: map[string][]sdSlot{}},
 	}
 
 	for i, enc := range encoded {
@@ -431,6 +461,7 @@ func (p *sdProcessor) see(digest string) error {
 	}
 
 	p.seen[digest] = struct{}{}
+	p.layout.digests++
 
 	return nil
 }
@@ -495,6 +526,8 @@ func (p *sdProcessor) objectDigests(raw jsontext.Value, out map[string]jsontext.
 
 		idx, ok := p.byDigest[digest]
 		if !ok {
+			p.layout.hidden[path]++
+
 			continue
 		}
 
@@ -545,6 +578,9 @@ func (p *sdProcessor) array(raw jsontext.Value, path string, depth int) (jsontex
 	}
 
 	out := make([]jsontext.Value, 0, len(elems))
+	slots := make([]sdSlot, 0, len(elems))
+
+	defer func() { p.layout.arrays[path] = slots }()
 
 	for _, e := range elems {
 		digest, isDigest, err := arrayElementDigest(e)
@@ -560,6 +596,7 @@ func (p *sdProcessor) array(raw jsontext.Value, path string, depth int) (jsontex
 				return nil, err
 			}
 
+			slots = append(slots, sdSlot{index: len(out)})
 			out = append(out, v)
 
 			continue
@@ -573,6 +610,8 @@ func (p *sdProcessor) array(raw jsontext.Value, path string, depth int) (jsontex
 		if !ok {
 			// RFC 9901 §7.1 step 3d: an element without a Disclosure is
 			// removed (a decoy or an undisclosed element).
+			slots = append(slots, sdSlot{index: -1})
+
 			continue
 		}
 
@@ -593,6 +632,7 @@ func (p *sdProcessor) array(raw jsontext.Value, path string, depth int) (jsontex
 			return nil, err
 		}
 
+		slots = append(slots, sdSlot{index: len(out), fromDisclosure: true})
 		out = append(out, v)
 	}
 
@@ -770,6 +810,7 @@ func verifySDJWT(ctx context.Context, serialization string, keys KeyProvider, sd
 	res := &SDResult{
 		SDJWT: parsed, Header: header, HashAlgorithm: hashAlg,
 		Disclosures: proc.matched, Payload: json.RawMessage(processed),
+		layout: proc.layout,
 	}
 
 	if sd.RequireKeyBinding && !sd.AsHolder {

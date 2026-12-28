@@ -9,6 +9,16 @@ compatible across minor and patch releases.
 
 ### Added
 
+- Add SD-JWT VC (draft-ietf-oauth-sd-jwt-vc-28): `SignSDJWTVC` and
+  `VerifySDJWTVC` require the `dc+sd-jwt` type and the `vct`, `aka_vcts` and
+  `vct#integrity` rules, and keep the claims of section 2.2.2.3 out of
+  Disclosures. Type Metadata is parsed, extended (`extends`, with cycle and
+  depth limits), checked for integrity (`VerifyIntegrity`, `ComputeIntegrity`)
+  and used to validate claim metadata. Retrieval is opt-in: `TypeMetadataFetcher`
+  and `IssuerMetadataResolver` fetch only URLs the application's policy
+  approves, over HTTPS, bounded, through a client that refuses non-global
+  addresses. The draft's figures are test vectors, and interop covers the
+  Python `sd-jwt` reference and `go-sd-jwt`.
 - Add SD-JWT (RFC 9901, compact serialization): `SignSDJWT` issues with
   selectively disclosable claims, decoys and an optional holder key;
   `VerifySDJWT` verifies the Issuer-signed JWT, every Disclosure and an

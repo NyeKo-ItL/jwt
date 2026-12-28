@@ -6,6 +6,7 @@ maintain). The Go interop tests call it as an independent implementation:
     ref.py issue    issue an SD-JWT          (stdin JSON -> stdout JSON)
     ref.py present  hold and present it      (stdin JSON -> stdout JSON)
     ref.py verify   verify a presentation    (stdin JSON -> stdout JSON)
+    ref.py sri      W3C SRI integrity strings (stdin JSON -> stdout JSON)
 
 Keys are JWKs. Claims are plain JSON in which a member named "!sd:<name>"
 marks <name> as selectively disclosable and an array element {"!sd": <v>}
@@ -15,6 +16,8 @@ cannot carry).
 Any failure prints {"error": "..."} and exits 1.
 """
 
+import base64
+import hashlib
 import json
 import sys
 
@@ -89,10 +92,23 @@ def verify(req):
     return {"claims": verifier.get_verified_payload()}
 
 
+def sri(req):
+    """Integrity metadata (W3C SRI, as SD-JWT VC section 6 uses it) of each
+    base64-encoded document, computed with hashlib alone."""
+    out = []
+    for doc in req["documents"]:
+        raw = base64.b64decode(doc)
+        out.append({
+            alg: alg + "-" + base64.b64encode(hashlib.new(alg, raw).digest()).decode()
+            for alg in ("sha256", "sha384", "sha512")
+        })
+    return {"integrity": out}
+
+
 def main():
-    commands = {"issue": issue, "present": present, "verify": verify}
+    commands = {"issue": issue, "present": present, "verify": verify, "sri": sri}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
-        print(json.dumps({"error": "usage: ref.py issue|present|verify"}))
+        print(json.dumps({"error": "usage: ref.py issue|present|verify|sri"}))
         sys.exit(1)
     try:
         result = commands[sys.argv[1]](json.load(sys.stdin))

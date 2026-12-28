@@ -2,6 +2,7 @@ package jwt
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -120,5 +121,48 @@ func FuzzProcessSDPayload(f *testing.F) {
 		}
 
 		_, _ = p.process([]byte(payload))
+	})
+}
+
+func FuzzVerifySDJWTVC(f *testing.F) {
+	fx := newSDFixture(f)
+
+	issued, err := SignSDJWTVC(vcClaims(), fx.issuer, SDOptions{
+		Disclosable: []string{"/email", "/address/locality", "/degrees/1"},
+		Decoys:      map[string]int{"": 1},
+	})
+	if err != nil {
+		f.Fatal(err)
+	}
+
+	set := TypeMetadataSet{vcTestType: []byte(`{"vct":"` + vcTestType + `","claims":[{"path":["email"],"sd":"always"},{"path":["degrees",null],"mandatory":true}]}`)}
+
+	f.Add(issued.String())
+	f.Add(fx.forgeVC(f, `{"vct":"`+vcTestType+`","aka_vcts":["urn:a:b"],"vct#integrity":"sha256-AAAA"}`))
+	f.Add(fx.forgeVC(f, `{"vct":"x"}`))
+	f.Add(fx.forgeVC(f, `{"vct":"`+vcTestType+`","cnf":{"_sd":["x"]}}`, sdDisc("s", "k", "v")))
+	f.Add("")
+
+	f.Fuzz(func(t *testing.T, sd string) {
+		var claims map[string]any
+
+		_, _ = VerifySDJWTVC(context.Background(), sd, &claims, fx.issuerKeys,
+			VCVerifyOptions{AcceptAnyType: true, TypeMetadata: set}, WithAllowedAlgorithms(Ed25519), sdClock())
+	})
+}
+
+func FuzzVerifyIntegrity(f *testing.F) {
+	sum, _ := ComputeIntegrity([]byte("doc"), "sha256")
+
+	f.Add([]byte("doc"), sum)
+	f.Add([]byte("doc"), sum+" sha512-AAAA?opt")
+	f.Add([]byte(""), "")
+	f.Add([]byte("doc"), "sha256-")
+
+	f.Fuzz(func(t *testing.T, doc []byte, integrity string) {
+		err := VerifyIntegrity(doc, integrity)
+		if err != nil && !errors.Is(err, ErrIntegrity) {
+			t.Fatalf("error does not wrap ErrIntegrity: %v", err)
+		}
 	})
 }
