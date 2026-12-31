@@ -1613,7 +1613,7 @@
       "attest": {
         "description": "Attestation level as defined in SHAKEN framework",
         "references": [
-          "rfc8588"
+          "RFC-ietf-stir-8588bis-04"
         ]
       },
       "aud": {
@@ -2104,7 +2104,7 @@
       "origid": {
         "description": "Originating Identifier as defined in SHAKEN framework",
         "references": [
-          "rfc8588"
+          "RFC-ietf-stir-8588bis-04"
         ]
       },
       "phone_number": {
@@ -2312,7 +2312,7 @@
         ]
       },
       "status": {
-        "description": "A JSON object containing a reference to a status mechanism from the JWT Status Mechanisms Registry.",
+        "description": "A JSON object containing a reference to a status mechanism from the \"JWT Status Mechanisms\" registry.",
         "references": [
           "RFC-ietf-oauth-status-list-21#6.1"
         ]
