@@ -7,6 +7,8 @@ compatible across minor and patch releases.
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 ### Added
 
 - Add SD-JWT VC (draft-ietf-oauth-sd-jwt-vc-28): `SignSDJWTVC` and
@@ -417,7 +419,8 @@ Go 1.27+.
   cross-checks every algorithm against `golang-jwt/jwt/v5` and
   `go-jose/go-jose/v4` in both directions.
 
-[Unreleased]: https://github.com/NyeKo-ItL/jwt/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/NyeKo-ItL/jwt/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/NyeKo-ItL/jwt/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/NyeKo-ItL/jwt/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/NyeKo-ItL/jwt/releases/tag/v1.3.1
 [1.2.0]: https://github.com/NyeKo-ItL/jwt/compare/v1.1.0...v1.2.0
